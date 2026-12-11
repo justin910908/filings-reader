@@ -325,8 +325,12 @@ body.hide .bar.bot{transform:translateY(100%)}
       var saved = store.get(posKey, null);
       if (saved && saved.z > 1) P.zoom = saved.z;
       layout();
-      if (saved && saved.pg > 1) goPage(saved.pg, saved.frac); else { P.cur = 1; paintPos(); pump(); }
-      say('共 ' + P.n + ' 頁' + (saved && saved.pg > 1 ? ',從上次讀到的第 ' + saved.pg + ' 頁繼續' : ''));
+      var want = parseInt(Q.get('pg'), 10);            // 網址帶 pg=頁碼(研究庫語意搜尋的結果):直接到那一頁,不看上次讀到哪
+      if (want >= 1) { goPage(want, 0, true); say('共 ' + P.n + ' 頁,跳到第 ' + Math.min(P.n, want) + ' 頁'); }
+      else {
+        if (saved && saved.pg > 1) goPage(saved.pg, saved.frac); else { P.cur = 1; paintPos(); pump(); }
+        say('共 ' + P.n + ' 頁' + (saved && saved.pg > 1 ? ',從上次讀到的第 ' + saved.pg + ' 頁繼續' : ''));
+      }
       var raf = 0;
       window.addEventListener('scroll', function () {
         if (raf) return;
@@ -545,7 +549,10 @@ body.hide .bar.bot{transform:translateY(100%)}
       H.doc.head.appendChild(st);
       H.doc.body.style.fontSize = H.fs + 'px';
       var saved = store.get(posKey, null), max = function () { return H.doc.documentElement.scrollHeight - H.win.innerHeight; };
-      if (saved && saved.fr) setTimeout(function () { H.win.scrollTo(0, saved.fr * max()); }, 60);
+      // 網址帶 a=錨點 id(閱讀版目錄的 rvN;研究庫語意搜尋的結果):捲到那一節,不看上次讀到哪
+      var anc = /^rv\d+$/.test(Q.get('a') || '') ? H.doc.getElementById(Q.get('a')) : null;
+      if (anc) setTimeout(function () { anc.scrollIntoView({ block: 'start' }); }, 60);
+      else if (saved && saved.fr) setTimeout(function () { H.win.scrollTo(0, saved.fr * max()); }, 60);
       var raf = 0;
       H.win.addEventListener('scroll', function () {
         if (raf) return;
