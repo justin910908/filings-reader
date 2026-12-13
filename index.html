@@ -116,7 +116,7 @@ mark{background:var(--sel);color:inherit;border-radius:2px}
   'use strict';
   var IDX = null, market = '台股', query = '';
   var ORDER = { '台股': ['財報', '年報', '法說會'], '美股': ['年報與季報', '財報新聞稿', '公開說明書', '6-K'] };
-  var GNAME = { '財報': '財務報告', '年報': '股東會年報', '法說會': '法說會簡報', '年報與季報': '年報與季報', '財報新聞稿': '財報新聞稿',
+  var GNAME = { '財報': '財務報告', '年報': '股東會年報', '法說會': '法說會簡報', '逐字稿': '法說會逐字稿(機器聽寫)', '年報與季報': '年報與季報', '財報新聞稿': '財報新聞稿',
     '公開說明書': '上市公開說明書', '6-K': '其他公告(6-K)', '季報': '年報與季報' };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -277,12 +277,22 @@ mark{background:var(--sel);color:inherit;border-radius:2px}
 
   fetch('index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
     IDX = d;
+    if (!LOCAL) IDX.markets.forEach(function (m) { m.companies.forEach(function (c) { c.docs = c.docs.filter(function (x) { return !x.priv; }); }); });   // 機器聽寫的逐字稿只在本機
     var n = 0, b = 0;
     allDocs().forEach(function (x) { n++; b += x.d.bytes || 0; });
     document.getElementById('meta').textContent = '更新 ' + short(d.updated.slice(0, 10)) + ' ' + d.updated.slice(11) + ' · ' + n + ' 份';
     var m = location.hash.match(/^#c=(.+)$/);
     if (m) d.markets.forEach(function (g) { g.companies.forEach(function (c) { if (c.key === decodeURIComponent(m[1])) market = g.name; }); });
     paint();
+    if (LOCAL) fetch('index_bulk.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {   // 市值前 300 的其餘公司:只在本機
+      if (!b || !b.markets) return;
+      b.markets.forEach(function (g) { if (g.companies.length) IDX.markets.push(g); });
+      var n = 0; allDocs().forEach(function () { n++; });
+      document.getElementById('meta').textContent = '更新 ' + short(d.updated.slice(0, 10)) + ' ' + d.updated.slice(11) + ' · ' + n + ' 份';
+      var m = location.hash.match(/^#c=(.+)$/);
+      if (m) IDX.markets.forEach(function (g) { g.companies.forEach(function (c) { if (c.key === decodeURIComponent(m[1])) market = g.name; }); });
+      paint();
+    }).catch(function () {});
   }).catch(function (e) {
     document.getElementById('main').innerHTML = '<p class="empty">讀不到文件清單(' + esc(e.message) + ')。如果是從研究庫打開,請確認筆電開著、Tailscale 已連線。</p>';
   });
